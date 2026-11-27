@@ -1,79 +1,114 @@
 /* ==========================================================================
-   Murthu's floating assistant ("Bolt AI")
+   Murthu's Assistant (floating chat widget)
    · Runs fully in the browser: no API key, no server, nothing is sent anywhere.
    · Answers from window.PORTFOLIO (data.js) plus the FACTS block below.
-   · Understands English and Telugu-English ("Tenglish").
-   Edit FACTS / INTENTS to change what it knows. Anything it cannot answer is
-   routed to WhatsApp or email instead of guessed.
+   · Understands English, Telugu-English ("Tenglish") and Telugu script.
+   · Tolerates typos. Anything it cannot answer goes to WhatsApp, never guessed.
    ========================================================================== */
 (() => {
   'use strict';
   if (window.__botLoaded) return; window.__botLoaded = true;
-  const D = window.PORTFOLIO || { projects: [], skills: [], certs: [], cases: [], contact: {} };
+
+  const BOT = "Murthu's Assistant";
+  const D = window.PORTFOLIO || {};
+  D.projects = D.projects || []; D.skills = D.skills || []; D.certs = D.certs || []; D.cases = D.cases || [];
   const C = D.contact || {};
   const FACTS = {
     name: 'Murthujavali Pinjari (Murthu)',
     email: 'luckymurthu@gmail.com',
     phone: '+91 91008 50087',
     wa: 'https://wa.me/' + (C.whatsapp || '919100850087'),
-    resume: 'Murthujavali_Pinjari_ERPNext_Frappe.pdf'
+    resume: 'Murthujavali_Pinjari_ERPNext_Frappe.pdf',
+    linkedin: C.linkedin || 'https://www.linkedin.com/in/murthujavali-pinjari18/',
+    github: C.github || 'https://github.com/PinjariMurthujavali',
+    youtube: C.youtube || 'https://www.youtube.com/@Syntaxsolver-u5m'
   };
-  const root = document.documentElement;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pick = (a) => a[(Math.random() * a.length) | 0];
   const LVL = { 3: 'core expertise', 2: 'production experience', 1: 'working knowledge' };
   const fx = () => window.__fx || null;
+  const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
 
-  /* ---------- tiny markdown: **bold**, [text](url), line breaks ---------- */
+  /* tiny markdown: **bold**, [text](url), line breaks */
   const md = (s) => esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|tel:[^)\s]+|[A-Za-z0-9_./#-]+\.pdf)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
     .replace(/\n/g, '<br>');
 
   /* ---------- language ---------- */
-  const TE = new Set('gurinchi gurinchii cheppu chepu cheppandi enti ela evaru evaru nuvvu meeru mee naku kavali undi unda ledu emi emaina ante broo bro ra chey chesav chesaru ekkada ela eppudu anni vachu telusu telsa cheyali cheyyi'.split(' '));
-  const isTe = (q) => q.split(/\s+/).some((w) => TE.has(w));
+  const TE = new Set('gurinchi gurinchii cheppu chepu cheppandi enti ela evaru nuvvu meeru mee naku kavali undi unda ledu emi emaina ante broo bro ra chey chesav chesaru ekkada eppudu anni vachu telusu telsa cheyali cheyyi inka kuda cheppara adugu enduku ekkada em nenu mana vaadu atanu ayana'.split(' '));
+  const isTe = (q) => /[\u0C00-\u0C7F]/.test(q) || q.split(/\s+/).some((w) => TE.has(w));
+  const tok = (s) => s.toLowerCase().replace(/[^a-z0-9.+# ]/g, ' ').split(/\s+/).filter(Boolean);
+  const STOP = new Set('the a an is are of to for in on and or with me my you your do does did can could tell about what whats how who please give show any some i it this that he his him'.split(' '));
 
-  /* ---------- knowledge ---------- */
+  /* typo tolerance: edit distance <= 1 (words 5+), <= 2 (words 8+) */
+  const lev = (a, b) => {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    const m = []; for (let i = 0; i <= a.length; i++) m[i] = [i];
+    for (let j = 1; j <= b.length; j++) m[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return m[a.length][b.length];
+  };
+  const near = (w, k) => w.length >= 5 && lev(w, k) <= (w.length >= 8 ? 2 : 1);
+
+  /* ---------- knowledge helpers ---------- */
   const names = (cat) => D.projects.filter((p) => p.cat === cat).map((p) => p.title);
   const skillSummary = () => D.skills.map((g) => '**' + g.title + ':** ' + g.items.slice(0, 5).map((i) => i[1]).join(', ')).join('\n');
-  const core = () => D.skills.flatMap((g) => g.items.filter((i) => i[2] === 3).map((i) => i[1])).join(', ');
+  const core = () => D.skills.flatMap((g) => g.items.filter((i) => i[2] === 3).map((i) => i[1])).join(', ') || 'Python, Frappe Framework, ERPNext';
+  const WA = '[WhatsApp](' + FACTS.wa + ')';
+  const MAIL = '[' + FACTS.email + '](mailto:' + FACTS.email + ')';
+  const PITCH = '**30-second pitch**\n✅ Hospital ERP live on Frappe Cloud, **45+ clinic staff** using it\n✅ **BCRM**: custom CRM from lead to renewal\n✅ HR attendance engine: **7 rule types**, **39,000+** biometric logs, **75** employees\n✅ Leads **4 engineers**, mentors 3 juniors, owns code review and release sign-off\n✅ 🥈 Smart India Hackathon 2023, national level';
 
+  /* ---------- intents ---------- */
   const INTENTS = [
-    { id: 'greet', k: 'hi hello hey namaste hai hii yo sup', a: () => pick(['Hey! 👋 I\'m Bolt, Murthu\'s portfolio assistant. Ask me about his skills, projects, experience, or how to reach him.', 'Namaste! 🙏 Ask me anything about Murthu or this portfolio.']), t: () => 'Namaste! 🙏 Nenu Bolt, Murthu portfolio assistant ni. Skills, projects, experience, contact, em adigina cheptha.' },
-    { id: 'who', k: 'who murthu murthujavali pinjari about yourself introduce intro evaru gurinchi profile summary', a: () => '**' + FACTS.name + '** is a Senior Python & Frappe/ERPNext Developer and Team Lead at **Brilliant Technologies, Hyderabad**. He designs and ships enterprise ERP systems on the Frappe stack: CRM, HR attendance automation with biometric integration, a Hospital Management System on Frappe Cloud, and payment/accounting integrations. He also runs the **Syntax Solver** YouTube channel.', t: () => '**' + FACTS.name + '** Brilliant Technologies (Hyderabad) lo Senior Python & Frappe/ERPNext Developer and Team Lead. Frappe stack lo enterprise ERP systems design chesi ship chestadu: BCRM CRM, HR attendance automation (biometric tho), Hospital Management System, payment & Tally integrations. Syntax Solver YouTube channel kuda run chestadu.', go: [['About', '#about'], ['Experience', '#experience']] },
-    { id: 'role', k: 'role job company work working current brilliant technologies designation position lead team mentor mentoring', a: () => 'Currently **Senior Python & Frappe/ERPNext Developer · Team Lead** at Brilliant Technologies (2025 to present). He leads development, reviews code, handles releases on Frappe Cloud and mentors the developers working alongside him (a 4-person engineering team).', t: () => 'Ippudu **Senior Python & Frappe/ERPNext Developer · Team Lead**, Brilliant Technologies lo (2025 nunchi). Development lead chestadu, code reviews, Frappe Cloud releases, 4 mandi team ni mentor chestadu.', go: [['Experience', '#experience']] },
-    { id: 'exp', k: 'experience history career timeline worked before internship intern vsplash durga eduskills years', a: () => '**Experience**\n• 2025 to now: Senior Python & Frappe/ERPNext Developer · Team Lead, Brilliant Technologies\n• Feb to May 2025: WordPress Integrator, Vsplash Techlabs\n• 2024: Python Full Stack Intern, Durga Software Solutions\n• 2024: Full Stack Web Development Intern, Eduskills Academy\n• 2022 to 2024: Intern Student Coordinator, Eduskills Academy\n• 2023: Smart India Hackathon, 2nd Prize', t: () => '**Experience**\n• 2025 nunchi: Senior Python & Frappe/ERPNext Developer · Team Lead, Brilliant Technologies\n• Feb-May 2025: WordPress Integrator, Vsplash Techlabs\n• 2024: Python Full Stack Intern, Durga Software Solutions\n• 2024: Full Stack Web Dev Intern, Eduskills Academy\n• 2022-2024: Intern Student Coordinator, Eduskills\n• 2023: Smart India Hackathon 2nd Prize', go: [['See timeline', '#experience']] },
-    { id: 'edu', k: 'education study college degree btech b.tech cgpa graduated qualification santhiram intermediate ssc school', a: () => '**Education**\n• B.Tech, Electronics & Communication Engineering, Santhiram Engineering College, 2024, CGPA 8.0/10\n• Intermediate (MPC), KNR Memorial Junior College, 2020, 74%\n• SSC, Sri Raja Rajeswari High School, 2018, 85%', t: () => '**Education**\n• B.Tech ECE, Santhiram Engineering College, 2024, CGPA 8.0/10\n• Intermediate (MPC), KNR Memorial Junior College, 2020, 74%\n• SSC, Sri Raja Rajeswari High School, 2018, 85%', go: [['About', '#about']] },
-    { id: 'award', k: 'award achievement hackathon sih smart india prize won winner', a: () => '🥈 **Smart India Hackathon 2023: 2nd Prize** at the national level, a Government of India initiative.', t: () => '🥈 **Smart India Hackathon 2023: 2nd Prize**, national level lo (Government of India initiative).', go: [['Experience', '#experience']], party: true },
-    { id: 'skills', k: 'skills skill tech stack technologies technology expert expertise know languages tools strong best', a: () => 'Core expertise: **' + core() + '**.\n\n' + skillSummary() + '\n\nLevels on the site are honest labels (core, production, working), not made-up percentages. Ask "do you know Flutter?" for a specific one.', t: () => 'Core expertise: **' + core() + '**.\n\n' + skillSummary() + '\n\nSite lo fake percentages levu, honest levels matrame. "Flutter telusa?" ani adugu.', go: [['Skills', '#skills']] },
-    { id: 'projects', k: 'projects project portfolio built apps work done list showcase', a: () => 'Murthu\'s work, grouped:\n**ERPNext / Frappe:** ' + names('erp').slice(0, 6).join('; ') + '…\n**AI:** ' + names('ai').join('; ') + '\n**Mobile & IoT:** ' + names('mobile').join('; ') + '\n\nTap Details on any card for the problem, contribution and features. Ask about one by name, like "tell me about BCRM".', t: () => 'Projects:\n**ERPNext / Frappe:** ' + names('erp').slice(0, 6).join('; ') + '…\n**AI:** ' + names('ai').join('; ') + '\n**Mobile & IoT:** ' + names('mobile').join('; ') + '\n\nOka project peru cheppu, details istha (ex: "BCRM gurinchi").', go: [['Projects', '#projects'], ['Case studies', '#work']] },
-    { id: 'cases', k: 'case study studies deep dive architecture', a: () => 'There are 5 deep-dive case studies: **' + D.cases.map((c) => c.title).join('**, **') + '**. Each follows the same 10 points: overview, problem, challenges, architecture, tech, approach, contribution, implementation, features, impact.', t: () => '5 case studies unnayi: **' + D.cases.map((c) => c.title).join('**, **') + '**. Prathidi 10 points tho untundi.', go: [['Case studies', '#work'], ['Full page', 'case-studies.html']] },
-    { id: 'auto', k: 'automation lab demo pipeline simulate punch robot attendance engine', a: () => 'The **Automation lab** is a simulation of the attendance pipeline Murthu built: device punch → middleware → ERPNext → rules → salary slip. Press "Simulate a punch" and watch it travel. The real system: 7 rule types, a 5-minute scheduler, about 75 employees and 39,000+ logs synced.', t: () => '**Automation lab** ante Murthu build chesina attendance pipeline simulation: device punch → middleware → ERPNext → rules → salary slip. "Simulate a punch" nokku. Real system lo 7 rule types, 5-min scheduler, 75 employees, 39,000+ logs.', go: [['Open lab', '#automation']] },
-    { id: 'certs', k: 'certificate certificates certification certifications certified course courses', a: () => 'Certifications on LinkedIn include ' + D.certs.slice(0, 6).map((c) => '**' + c[1] + '** (' + c[2] + ', ' + c[3] + ')').join('; ') + ' and more.', t: () => 'Certifications: ' + D.certs.slice(0, 6).map((c) => '**' + c[1] + '** (' + c[2] + ')').join('; ') + ' inka unnayi.', go: [['Certifications', '#certs']] },
-    { id: 'contact', k: 'contact reach connect talk call phone number email mail message hire hiring recruit interview collaborate', a: () => 'Fastest: **WhatsApp** [' + FACTS.phone + '](' + FACTS.wa + ')\nEmail: [' + FACTS.email + '](mailto:' + FACTS.email + ')\n[LinkedIn](' + C.linkedin + ') · [GitHub](' + C.github + ') · [YouTube](' + C.youtube + ')', t: () => 'Fastest: **WhatsApp** [' + FACTS.phone + '](' + FACTS.wa + ')\nEmail: [' + FACTS.email + '](mailto:' + FACTS.email + ')\n[LinkedIn](' + C.linkedin + ') · [GitHub](' + C.github + ') · [YouTube](' + C.youtube + ')', go: [['Contact form', '#contact']], party: true },
-    { id: 'avail', k: 'available availability open remote onsite hybrid relocate opportunity opportunities hire joining notice', a: () => 'Murthu is open to **on-site, remote and hybrid** roles, in India and internationally. For notice period, salary or timing, message him directly on [WhatsApp](' + FACTS.wa + ') instead of guessing here.', t: () => '**On-site, remote, hybrid** anni ki open, India & international. Notice period / salary laanti vishayalu [WhatsApp](' + FACTS.wa + ') lo direct ga adugu.' },
-    { id: 'where', k: 'where location live based city hyderabad hometown nandyal andhra', a: () => 'Murthu works in **Hyderabad** (Brilliant Technologies). His hometown is Nandyal District, Andhra Pradesh 🇮🇳.', t: () => 'Hyderabad lo work chestadu. Hometown: Nandyal District, Andhra Pradesh 🇮🇳.' },
-    { id: 'resume', k: 'resume cv download pdf', a: () => 'Here you go: [Download resume](' + FACTS.resume + ') 📄', t: () => 'Idigo: [Resume download](' + FACTS.resume + ') 📄', party: true },
-    { id: 'yt', k: 'youtube channel syntax solver subscribe videos teach teaching tutorial', a: () => 'Murthu runs **Syntax Solver**, a YouTube channel teaching coding fundamentals: [youtube.com/@Syntaxsolver-u5m](' + C.youtube + '). Subscribe and tap the 🔔!', t: () => '**Syntax Solver** YouTube channel run chestadu, coding fundamentals nerputadu: [youtube.com/@Syntaxsolver-u5m](' + C.youtube + '). Subscribe chesi 🔔 nokku!', go: [['Videos', '#videos']] },
-    { id: 'frappe', k: 'frappe erpnext erp doctype custom app hrms healthcare bench cloud', a: () => 'Frappe/ERPNext is Murthu\'s specialty: custom DocTypes, server and client scripts, workflows, role permissions, REST integrations, dashboards and Frappe Cloud deployments, across HRMS, CRM, Healthcare and Manufacturing.', t: () => 'Frappe/ERPNext Murthu specialty: custom DocTypes, server/client scripts, workflows, permissions, REST integrations, dashboards, Frappe Cloud deployments. HRMS, CRM, Healthcare, Manufacturing anni lo.', go: [['Frappe projects', '#projects']] },
-    { id: 'site', k: 'site website portfolio built made how technology theme robot bolt gate popup animation design', a: () => 'This portfolio is hand-built HTML, CSS and vanilla JavaScript on GitHub Pages: no framework. It has a dark/light theme, a command palette (Ctrl+K), a robot (Bolt) that flies as you scroll, a live automation lab and this assistant.', t: () => 'Ee portfolio hand-built HTML, CSS, vanilla JS, GitHub Pages meeda. Dark/light theme, Ctrl+K palette, scroll ayyetappudu ne tho ave Bolt robot, automation lab, ee assistant unnayi.' },
+    { id: 'greet', k: 'hi hello hey namaste hai hii yo sup hola', a: () => pick(["Hey! 👋 I'm " + BOT + '. Ask me about skills, projects, experience, or how to reach Murthu.', 'Namaste! 🙏 What would you like to know about Murthu?']), t: () => 'Namaste! 🙏 Nenu ' + BOT + '. Skills, projects, experience, contact, em adigina cheptha.' },
+    { id: 'help', label: 'What can you do?', k: 'help menu options topics commands', p: [/what can you (do|answer)|how (do|to) (i )?use/], a: () => 'I can tell you about Murthu\'s **skills, projects, experience, education, certifications, awards, availability, resume and contact**, plus how he leads teams and what he has built. Try "Why hire Murthu?" or "Tell me about the Hospital ERP".' },
+    { id: 'path_hire', k: '', p: [/i'?m hiring|we are hiring|we.?re hiring|recruiter|talent|hr team|looking to hire/], a: () => 'Great to have you here! 👋\n\n' + PITCH + '\n\nOpen to **on-site, remote and hybrid** roles. Fastest way to reach him: ' + WA + ' or ' + MAIL + '.', go: [['Resume', FACTS.resume], ['Case studies', '#work'], ['Contact', '#contact']], chips: ['Why hire Murthu?', 'Experience', 'Skills', 'Notice period & salary'], party: true },
+    { id: 'path_client', k: '', p: [/need an? (erp|app|system|developer|crm|website)|erp built|build (me|us)|my business|i'?m a client|for my company|i have a project/], a: () => 'Happy to help! Murthu builds **custom ERP/CRM on Frappe & ERPNext**: DocTypes, workflows, dashboards, print formats, REST/webhook integrations (Razorpay, Tally, biometric, telephony) and **Frappe Cloud deployment**. He is open to freelance projects and ERP implementations.\n\nTell him what you need on ' + WA + ' and he will reply quickly.', go: [['Case studies', '#work'], ['Contact', '#contact']], chips: ['Hospital ERP', 'BCRM', 'Integrations', 'Contact'], party: true },
+    { id: 'path_dev', k: '', p: [/i'?m a (developer|dev|student|engineer|programmer)|fellow dev|want to learn/], a: () => 'Nice, welcome fellow builder! 🧑‍💻 Murthu works in **Python, Frappe/ERPNext, Django, JavaScript** and shares what he learns on **Syntax Solver** (YouTube). Code and projects are on [GitHub](' + FACTS.github + ').', go: [['Projects', '#projects'], ['Videos', '#videos']], chips: ['Skills', 'Projects', 'YouTube', 'GitHub'] },
+    { id: 'path_explore', k: '', p: [/just (exploring|looking|browsing)|exploring|looking around|browsing/], a: () => 'Perfect, here is the quick tour 🚀\n\n**Murthu** builds ERP systems that run hospitals. Start with **Case studies** for real problems and results, then **Projects** for the full list, or play with the **Automation lab** to watch a biometric punch become a payroll deduction.', go: [['Case studies', '#work'], ['Automation lab', '#automation'], ['Projects', '#projects']], chips: ['Who is Murthu?', 'Hospital ERP', 'Automation lab'] },
+    { id: 'who', label: 'Who is Murthu?', k: 'who murthu murthujavali pinjari yourself introduce intro evaru gurinchi profile summary overview', a: () => '**' + FACTS.name + '** is a Senior Python & Frappe/ERPNext Developer and Team Lead at **Brilliant Technologies, Hyderabad**. He designs and ships enterprise ERP systems on the Frappe stack: a CRM, HR attendance automation with biometric integration, a Hospital Management System on Frappe Cloud, and payment/accounting integrations. He also runs the **Syntax Solver** YouTube channel.', t: () => '**' + FACTS.name + '** Brilliant Technologies (Hyderabad) lo Senior Python & Frappe/ERPNext Developer and Team Lead. Frappe stack lo enterprise ERP systems design chesi ship chestadu: BCRM, HR attendance automation, Hospital Management System, payment & Tally integrations. Syntax Solver YouTube channel kuda run chestadu.', go: [['About', '#about'], ['Experience', '#experience']], chips: ['Why hire Murthu?', 'Projects', 'Contact'] },
+    { id: 'whyhire', label: 'Why hire Murthu?', k: 'strength strengths unique different special best valuable', p: [/why (should )?(i|we|you)? ?hire|why murthu|what makes him|what.?s special|his strengths?/], a: () => '**Why teams hire Murthu**\n• **Narrow and deep:** specialist in Frappe/ERPNext, not spread thin\n• **Owns features end to end:** business problem to production on Frappe Cloud\n• **Proof in production:** Hospital ERP with 45+ users, a CRM built solo, payroll rules running automatically\n• **Leads:** code reviews, releases, sprint planning, mentoring\n• **Recognised:** 🥈 Smart India Hackathon 2023', t: () => '**Murthu ni enduku hire cheyali**\n• Frappe/ERPNext lo deep specialist\n• Business problem nunchi production varaku own chestadu\n• Hospital ERP (45+ users), BCRM, payroll automation production lo unnayi\n• Team ni lead chestadu: code review, releases, mentoring\n• 🥈 SIH 2023', go: [['Case studies', '#work']], chips: ['Experience', 'Resume', 'Contact'], party: true },
+    { id: 'role', label: 'Current role', k: 'role job company working current brilliant technologies designation position', a: () => 'Currently **Senior Python & Frappe/ERPNext Developer · Team Lead** at Brilliant Technologies (joined Sep 2025). He leads development, reviews code, signs off releases on Frappe Cloud, leads **4 engineers** and mentors **3 junior developers**.', t: () => 'Ippudu **Senior Python & Frappe/ERPNext Developer · Team Lead**, Brilliant Technologies lo (Sep 2025 nunchi). 4 mandi engineers ni lead chesi, 3 juniors ni mentor chestadu. Code reviews, Frappe Cloud releases kuda.', go: [['Experience', '#experience']] },
+    { id: 'lead', label: 'Leadership', k: 'leadership leader mentor mentoring sprint review reviews release signoff manage managing lead team', a: () => 'Leadership: **sprint planning, code reviews, release sign-off, architecture decisions, client requirement analysis and mentoring**. He leads 4 engineers and mentors 3 junior developers at Brilliant Technologies.', go: [['Experience', '#experience']] },
+    { id: 'exp', label: 'Experience', k: 'experience history career timeline worked before internship intern vsplash durga eduskills years', a: () => '**Experience**\n• 2025 to now: Senior Python & Frappe/ERPNext Developer · Team Lead, Brilliant Technologies\n• Feb to May 2025: WordPress Integrator, Vsplash Techlabs\n• 2024: Python Full Stack Intern, Durga Software Solutions\n• 2024: Full Stack Web Dev Intern, Eduskills Academy\n• 2022 to 2024: Intern Student Coordinator, Eduskills Academy\n• 2023: 🥈 Smart India Hackathon, 2nd Prize', t: () => '**Experience**\n• 2025 nunchi: Senior Python & Frappe/ERPNext Developer · Team Lead, Brilliant Technologies\n• Feb-May 2025: WordPress Integrator, Vsplash Techlabs\n• 2024: Python Full Stack Intern, Durga Software Solutions\n• 2024: Full Stack Web Dev Intern, Eduskills\n• 2022-2024: Intern Student Coordinator, Eduskills\n• 2023: SIH 2nd Prize', go: [['See timeline', '#experience']] },
+    { id: 'edu', label: 'Education', k: 'education study college degree btech cgpa graduated qualification santhiram intermediate ssc school', a: () => '**Education**\n• B.Tech, Electronics & Communication Engineering, Santhiram Engineering College, 2024, CGPA 8.0/10\n• Intermediate (MPC), KNR Memorial Junior College, 2020, 74%\n• SSC, Sri Raja Rajeswari High School, 2018, 85%', go: [['About', '#about']] },
+    { id: 'award', label: 'Awards', k: 'award achievement hackathon sih smart india prize won winner', a: () => '🥈 **Smart India Hackathon 2023: 2nd Prize** at the national level, a Government of India initiative.', go: [['Experience', '#experience']], party: true },
+    { id: 'skills', label: 'Skills', k: 'skills skill tech stack technologies technology expertise languages tools strong', a: () => 'Core expertise: **' + core() + '**.\n\n' + (skillSummary() || 'Python, Frappe, ERPNext, Django, REST APIs, MariaDB, Git.') + '\n\nLevels on the site are honest labels, not made-up percentages. Ask "do you know Flutter?" for a specific one.', t: () => 'Core expertise: **' + core() + '**.\n\n' + skillSummary() + '\n\nSite lo fake percentages levu, honest levels matrame. "Flutter telusa?" ani adugu.', go: [['Skills', '#skills']], chips: ['Frappe', 'Integrations', 'Projects'] },
+    { id: 'projects', label: 'Projects', k: 'projects project built apps done list showcase', a: () => 'Murthu\'s work:\n**ERPNext / Frappe:** ' + (names('erp').slice(0, 6).join('; ') || 'Hospital ERP; BCRM; HR Attendance; BT Smartflo') + '\n**AI:** ' + (names('ai').join('; ') || 'ERPNext AI chatbot (in progress)') + '\n**Mobile & IoT:** ' + (names('mobile').join('; ') || 'Flutter Field Tracker') + '\n\nAsk about one by name, like "tell me about BCRM".', t: () => 'Projects:\n**ERPNext / Frappe:** ' + names('erp').slice(0, 6).join('; ') + '\n**AI:** ' + names('ai').join('; ') + '\n**Mobile & IoT:** ' + names('mobile').join('; ') + '\n\nOka project peru cheppu, details istha.', go: [['Projects', '#projects'], ['Case studies', '#work']], chips: ['Hospital ERP', 'BCRM', 'Attendance automation'] },
+    { id: 'hospital', label: 'Hospital ERP', k: 'hospital clinic hms patient pharmacy lab healthcare medical', a: () => '🏥 **Hospital Management System** (ERPNext on Frappe Cloud): patient registration, appointments, billing, pharmacy, lab and nutrition workflows, with role-based access for reception, doctors, lab and pharmacy. **In production with 45+ clinic staff.**', go: [['Case studies', '#work'], ['Projects', '#projects']], chips: ['BCRM', 'Integrations', 'Contact'], party: false },
+    { id: 'bcrm', label: 'BCRM', k: 'bcrm crm lead opportunity quotation renewal amc customer360', a: () => '🤝 **BCRM**: a custom Frappe CRM covering Lead → Opportunity → Quotation → Order → Invoice → Payment, with service contracts, tickets, projects, **Customer 360**, GPS check-in/out and a "Nearby Clients" locator. Murthu designed and built it solo; it is now the team\'s single system of record.', go: [['Case study', '#work']], chips: ['Hospital ERP', 'Attendance automation', 'Integrations'] },
+    { id: 'attend', label: 'Attendance automation', k: 'attendance biometric payroll zkteco essl punch sandwich grace salary slip', a: () => '⏱️ **HR attendance automation:** a rules engine (grace period, late entry, early exit, missing punch, weekly off, holiday, sandwich rule) on a 5-minute scheduler, plus a Python middleware (pyzk) syncing a ZKTeco device to Frappe Cloud with duplicate prevention. **39,000+ logs, 75 employees**, feeding Salary Slip deductions.', go: [['Automation lab', '#automation'], ['Case study', '#work']] },
+    { id: 'smartflo', label: 'Telephony app', k: 'smartflo telephony tata call calls dialer webhook click-to-call', a: () => '📞 **BT Smartflo:** a Frappe telephony app with Tata Smartflo click-to-call, webhook call logging, a live call timer and an auto-refreshing activity timeline.', go: [['Projects', '#projects']] },
+    { id: 'flutter', k: 'flutter dart mobile firebase fcm push tracker', a: () => '📱 **Flutter Field Tracker** (project work): Flutter + Firebase + Frappe API with push notifications (FCM) and GPS permissions. Flutter is listed as project exposure, not his core stack.', go: [['Projects', '#projects']] },
+    { id: 'integr', label: 'Integrations', k: 'integration integrations api rest webhook razorpay tally payment gst whatsapp sms gps websocket', a: () => '🔌 **Integrations:** REST APIs, webhooks, **Razorpay** payments, **ERPNext ↔ Tally** sync, ZKTeco/eSSL biometrics (pyzk), Tata Smartflo telephony, WhatsApp/SMS, GPS & geolocation, WebSockets and Firebase Cloud Messaging. Business rules include item-wise **GST** (CGST/SGST vs IGST).', go: [['Case studies', '#work']] },
+    { id: 'ai', label: 'AI work', k: 'ai chatbot chatgpt genai generative prompt llm artificial', a: () => '🤖 Murthu is **building an AI chatbot for ERPNext** (in progress). AI skills: ChatGPT, prompt engineering, generative AI and AI integration.', go: [['Projects', '#projects']] },
+    { id: 'cases', k: 'case study studies deep dive architecture', a: () => 'There are deep-dive case studies' + (D.cases.length ? ': **' + D.cases.map((c) => c.title).join('**, **') + '**' : '') + '. Each walks through problem, architecture, approach, contribution and impact.', go: [['Case studies', '#work'], ['Full page', 'case-studies.html']] },
+    { id: 'auto', k: 'automation lab demo pipeline simulate robot engine', a: () => 'The **Automation lab** simulates the attendance pipeline Murthu built: device punch → middleware → ERPNext → rules → salary slip. Press "Simulate a punch" and watch it travel.', go: [['Open lab', '#automation']] },
+    { id: 'certs', label: 'Certifications', k: 'certificate certificates certification certifications certified course courses', a: () => 'Certifications include ' + (D.certs.length ? D.certs.slice(0, 6).map((c) => '**' + c[1] + '** (' + c[2] + ', ' + c[3] + ')').join('; ') : 'Frappe & ERPNext Developer, Python Full Stack, Web Development, SQL Fundamentals') + ' and more. Each verifies on LinkedIn.', go: [['Certifications', '#certs']] },
+    { id: 'frappe', k: 'frappe erpnext erp doctype doctypes hrms bench cloud customization', a: () => 'Frappe/ERPNext is Murthu\'s specialty: custom apps, DocTypes, hooks, server/client scripts, workflows, role permissions, query reports, Jinja print formats and **Frappe Cloud** deployments across HRMS, CRM, Healthcare and Manufacturing (v15 / v16).', go: [['Projects', '#projects']] },
+    { id: 'contact', label: 'Contact', k: 'contact reach connect talk call phone number email mail message linkedin github', a: () => 'Fastest: **WhatsApp** [' + FACTS.phone + '](' + FACTS.wa + ')\nEmail: ' + MAIL + '\n[LinkedIn](' + FACTS.linkedin + ') · [GitHub](' + FACTS.github + ') · [YouTube](' + FACTS.youtube + ')', go: [['Contact form', '#contact']], party: true },
+    { id: 'avail', label: 'Is he open to hire?', k: 'available availability open remote onsite hybrid relocate opportunity opportunities joining freelance hire', a: () => 'Yes! Murthu is open to **full-time roles, freelance projects and ERP implementations**: on-site, remote or hybrid, in India and internationally. Message him on ' + WA + '.', t: () => 'Avunu! **Full-time, freelance, ERP implementations** anni ki open: on-site, remote, hybrid, India & international. ' + WA + ' lo message cheyyi.', go: [['Contact', '#contact']], party: true },
+    { id: 'money', label: 'Notice period & salary', k: 'salary ctc package notice period expected rate charges cost price pricing fee budget negotiable', a: () => 'Salary, notice period and project pricing are best discussed with Murthu directly, I would rather not guess. ' + WA + ' or ' + MAIL + '.', go: [['Contact', '#contact']] },
+    { id: 'where', k: 'where location live based city hyderabad hometown nandyal andhra', a: () => 'Murthu works in **Hyderabad** (Brilliant Technologies). Hometown: Nandyal District, Andhra Pradesh 🇮🇳.' },
+    { id: 'resume', label: 'Resume', k: 'resume cv download pdf', a: () => 'Here you go: [Download resume](' + FACTS.resume + ') 📄', go: [['Contact', '#contact']], party: true },
+    { id: 'yt', label: 'YouTube', k: 'youtube channel syntax solver subscribe videos teach teaching tutorial', a: () => 'Murthu runs **Syntax Solver**, a YouTube channel simplifying Python, Django, ERPNext and DSA: [youtube.com/@Syntaxsolver-u5m](' + FACTS.youtube + '). Subscribe and tap the 🔔!', go: [['Videos', '#videos']] },
+    { id: 'site', k: 'site website portfolio made how robot theme design', a: () => 'This portfolio is hand-built HTML, CSS and vanilla JavaScript on GitHub Pages, with a dark/light theme, a Ctrl+K command palette, a live automation lab and me, ' + BOT + '.' },
+    { id: 'self', k: 'ai bot robot real human gpt claude', p: [/are you (an? )?(ai|bot|robot|human|real)|who are you|what are you/], a: () => 'I\'m **' + BOT + '**, a small assistant built by Murthu. I run entirely in your browser and answer from this site\'s own content, so nothing you type is sent anywhere. For anything beyond that, the real Murthu is on ' + WA + '.' },
     { id: 'thanks', k: 'thanks thank thx super awesome great nice cool superb wow excellent', a: () => pick(['Happy to help! 💜', 'Anytime! Anything else?', 'You got it! 🚀']), t: () => pick(['Thanks bro! 💜', 'Super! Inka emaina adugu 🚀']), party: true },
-    { id: 'joke', k: 'joke funny laugh fun', a: () => pick(['Why do Python devs wear glasses? Because they can\'t C#. 😄', 'A SQL query walks into a bar, sees two tables and asks: "Can I join you?" 🍻']), t: () => 'Python devs glasses enduku pettukuntaru? Endukante C# chudalem! 😄' },
-    { id: 'bye', k: 'bye goodbye later cya', a: () => 'Bye! Thanks for visiting 👋', t: () => 'Bye! Visit chesinanduku thanks 👋' }
+    { id: 'joke', k: 'joke funny laugh', a: () => pick(["Why do Python devs wear glasses? Because they can't C#. 😄", 'A SQL query walks into a bar, sees two tables and asks: "Can I join you?" 🍻']) },
+    { id: 'bye', k: 'bye goodbye later cya', a: () => 'Bye! Thanks for visiting Murthu\'s Portfolio 👋 If you liked it, say hi on ' + WA + '.' }
   ];
 
-  const STOP = new Set('the a an is are of to for in on and or with me my you your do does did can could tell about what whats how who please give show any some i it this that'.split(' '));
-  const tok = (s) => s.toLowerCase().replace(/[^a-z0-9.+# ]/g, ' ').split(/\s+/).filter(Boolean);
-
+  /* ---------- matching ---------- */
   function findProject(words) {
     let best = null, score = 0;
     D.projects.forEach((p, i) => {
-      const hay = tok(p.title + ' ' + p.tech.join(' ') + ' ' + (p.badge || ''));
-      const hs = new Set(hay);
+      const hay = tok(p.title + ' ' + (p.tech || []).join(' ') + ' ' + (p.badge || '')), hs = new Set(hay);
       let s = 0;
-      words.forEach((w) => { if (STOP.has(w) || w.length < 3) return; if (hs.has(w)) s += 2; else if (hay.some((h) => h.startsWith(w) && w.length > 3)) s += 1; });
+      words.forEach((w) => { if (STOP.has(w) || w.length < 3) return; if (hs.has(w)) s += 2; else if (w.length > 3 && hay.some((h) => h.startsWith(w))) s += 1; });
       if (s > score) { score = s; best = i; }
     });
     return score >= 2 ? best : null;
@@ -86,50 +121,66 @@
     }));
     return hits;
   }
-  const pAnswer = (p, te) => {
+  const pAnswer = (p) => {
     const st = { completed: 'Completed', ongoing: 'In progress', experimental: 'Experimental', academic: 'Academic' }[p.status || (p.cat === 'python' || p.cat === 'java' ? 'academic' : 'completed')];
-    return '**' + p.title + '** (' + st + ')\n' + p.desc + (p.problem ? '\n**Problem:** ' + p.problem : '') + (p.contrib || p.role ? '\n**My role:** ' + (p.contrib || p.role) : '') + '\n**Tech:** ' + p.tech.join(', ');
+    return '**' + p.title + '** (' + st + ')\n' + (p.desc || '') + (p.problem ? '\n**Problem:** ' + p.problem : '') + (p.contrib || p.role ? '\n**My role:** ' + (p.contrib || p.role) : '') + '\n**Tech:** ' + (p.tech || []).join(', ');
   };
+  function score(it, words, ql) {
+    let s = 0;
+    (it.p || []).forEach((re) => { if (re.test(ql)) s += 6; });
+    const ks = it.k ? it.k.split(' ') : [];
+    words.forEach((w) => {
+      if (ks.includes(w)) s += w.length > 3 ? 2 : 1;
+      else if (ks.some((k) => near(w, k))) s += 1.5;
+    });
+    return s;
+  }
+  const DEFAULT_CHIPS = ['Who is Murthu?', 'Why hire Murthu?', 'Skills', 'Projects', 'Experience', 'Resume', 'Contact'];
+  const ctx = { proj: null };
 
   function answer(raw) {
-    const q = raw.trim(), words = tok(q), te = isTe(q.toLowerCase());
-    if (!words.length) return { a: 'Type a question and I\'ll look it up 🙂' };
-    // 1) a named project
+    const q = raw.trim(), ql = q.toLowerCase(), words = tok(q), te = isTe(ql);
+    if (!words.length) return { a: "Type a question and I'll look it up 🙂" };
+    if (/^(more|inka|continue|next|details?|inka cheppu|tell me more)$/.test(ql) && ctx.proj !== null) return { a: pAnswer(D.projects[ctx.proj]), detail: ctx.proj, go: [['All projects', '#projects']] };
+    // intent with strong phrase match wins first (role paths, why hire, etc.)
+    let best = null, top = 0;
+    INTENTS.forEach((it) => { const s = score(it, words, ql); if (s > top) { top = s; best = it; } });
+    if (best && top >= 6) return finish(best, te);
     const pi = findProject(words);
-    const asksProject = pi !== null && !/^(projects?|portfolio)$/.test(words.join(' '));
-    // 2) a "do you know X" style skill question
     const sk = findSkill(words);
-    const asksSkill = sk.length && /know|use|used|experience|skill|telusa|telsa|vachaa|expert|work|worked|familiar|can|knows/.test(q.toLowerCase());
-    if (asksSkill) {
+    if (sk.length && /know|use|used|experience|telusa|telsa|vachaa|expert|worked|familiar|knows|can he|does he/.test(ql)) {
       const lines = sk.slice(0, 4).map((s) => '• **' + s[0] + '**: ' + LVL[s[1]] + ' (' + s[2] + ')').join('\n');
-      const used = asksProject ? '\n\nUsed in: **' + D.projects[pi].title + '**' : '';
-      return { a: (te ? 'Avunu, site lo unnayi:\n' : 'Yes, listed on the site:\n') + lines + used, detail: asksProject ? pi : null, go: [['Skills', '#skills']] };
+      ctx.proj = pi;
+      return { a: (te ? 'Avunu, site lo unnayi:\n' : 'Yes, listed on the site:\n') + lines + (pi !== null ? '\n\nUsed in: **' + D.projects[pi].title + '**' : ''), detail: pi, go: [['Skills', '#skills']], chips: ['Projects', 'Experience', 'Contact'] };
     }
-    if (asksProject) return { a: pAnswer(D.projects[pi], te), detail: pi, go: [['All projects', '#projects']] };
-    // 3) intents by keyword score
-    let best = null, score = 0;
-    INTENTS.forEach((it) => {
-      const ks = it.k.split(' ');
-      let s = 0;
-      words.forEach((w) => { if (ks.includes(w)) s += w.length > 3 ? 2 : 1; });
-      if (s > score) { score = s; best = it; }
-    });
-    if (best && score >= 1) return { a: (te && best.t ? best.t : best.a)(), go: best.go, party: best.party };
+    if (pi !== null && top < 4) { ctx.proj = pi; return { a: pAnswer(D.projects[pi]), detail: pi, go: [['All projects', '#projects']], chips: ['More', 'Contact', 'Projects'] }; }
+    if (best && top >= 1) return finish(best, te);
     if (sk.length) return { a: 'Listed on the site: ' + sk.slice(0, 4).map((s) => '**' + s[0] + '** (' + LVL[s[1]] + ')').join(', '), go: [['Skills', '#skills']] };
-    return { a: (te ? 'Idi naaku teliyadu, kani Murthu ne direct ga adugu 👇' : 'I don\'t have that one, and I\'d rather not guess. Murthu can answer it directly:') + '\n[WhatsApp](' + FACTS.wa + ') · [Email](mailto:' + FACTS.email + ')\n\nTry: skills, projects, experience, education, resume or contact.', chips: true };
+    // "did you mean"
+    const sug = INTENTS.filter((it) => it.label).map((it) => [it, words.reduce((n, w) => n + (it.k.split(' ').some((k) => k.startsWith(w.slice(0, 3)) && w.length > 2) ? 1 : 0), 0)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0].label);
+    return { a: (te ? 'Idi naaku teliyadu bro, kani Murthu ne direct ga adugu 👇' : "I don't have that one, and I'd rather not guess. Murthu can answer it directly:") + '\n' + WA + ' · ' + MAIL, chips: sug.length ? sug.concat(['Contact']) : DEFAULT_CHIPS };
+  }
+  function finish(it, te) {
+    ctx.proj = null;
+    const a = te && it.t ? it.t() : (te ? 'Idigo bro 👇\n' : '') + it.a();
+    return { a, go: it.go, party: it.party, chips: it.chips };
   }
 
   /* ---------- UI ---------- */
   const BOT_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="10" y="14" width="44" height="36" rx="16" fill="url(#fxBody)"/><rect x="16" y="21" width="32" height="20" rx="10" fill="#14183a"/><ellipse class="be" cx="26" cy="31" rx="4" ry="5" fill="#5eead4"/><ellipse class="be" cx="38" cy="31" rx="4" ry="5" fill="#5eead4"/><path d="M28 38q4 3 8 0" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round"/><line x1="32" y1="14" x2="32" y2="7" stroke="#a99dff" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="5" r="3.6" fill="#ffd27a"/><circle cx="8" cy="32" r="4" fill="#ff8fb0"/><circle cx="56" cy="32" r="4" fill="#ff8fb0"/></svg>';
+  const css = document.createElement('style');
+  css.textContent = '.bot .bot__go{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.bot .bot__go button{font:inherit;font-size:12px;padding:5px 11px;border-radius:99px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.9}.bot .dots{display:inline-flex;gap:4px;padding:4px 2px}.bot .dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5;animation:botdot 1s infinite}.bot .dots i:nth-child(2){animation-delay:.15s}.bot .dots i:nth-child(3){animation-delay:.3s}@keyframes botdot{50%{transform:translateY(-4px);opacity:1}}.bot .msg a{text-decoration:underline}@media(prefers-reduced-motion:reduce){.bot .dots i{animation:none}}';
+  document.head.appendChild(css);
+
   const el = document.createElement('div');
   el.className = 'bot';
   el.innerHTML =
-    '<button class="bot__fab" type="button" aria-label="Open chat: ask about Murthu" aria-expanded="false" aria-controls="botPanel">' +
+    '<button class="bot__fab" type="button" aria-label="Open chat: ask ' + esc(BOT) + '" aria-expanded="false" aria-controls="botPanel">' +
       '<span class="bot__ring" aria-hidden="true"></span><span class="bot__ring bot__ring--2" aria-hidden="true"></span>' +
       '<span class="bot__face">' + BOT_SVG + '</span><span class="bot__dot" aria-hidden="true"></span></button>' +
     '<div class="bot__nudge" id="botNudge" role="status"></div>' +
-    '<section class="bot__panel" id="botPanel" role="dialog" aria-label="Chat with Bolt, Murthu\'s assistant" hidden>' +
-      '<header class="bot__head"><span class="bot__av">' + BOT_SVG + '</span><div><strong>Bolt AI</strong><small><i></i> Ask about Murthu &amp; this portfolio</small></div>' +
+    '<section class="bot__panel" id="botPanel" role="dialog" aria-label="Chat with ' + esc(BOT) + '" hidden>' +
+      '<header class="bot__head"><span class="bot__av">' + BOT_SVG + '</span><div><strong>' + esc(BOT) + '</strong><small><i></i> Online · ask about Murthu</small></div>' +
       '<button class="bot__x" type="button" aria-label="Close chat"><span aria-hidden="true">✕</span></button></header>' +
       '<div class="bot__log" id="botLog" role="log" aria-live="polite" aria-label="Conversation"></div>' +
       '<div class="bot__chips" id="botChips"></div>' +
@@ -140,11 +191,10 @@
     '</section>';
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s);
-  const fab = $('.bot__fab'), panel = $('#botPanel'), log = $('#botLog'), form = $('#botForm'), input = $('#botIn'), chips = $('#botChips'), nudge = $('#botNudge');
-  const QUICK = ['Who is Murthu?', 'Skills', 'Projects', 'Experience', 'Education', 'Resume', 'Contact', 'Is he open to hire?'];
-  let opened = false, busy = false, nudged = false;
+  const fab = $('.bot__fab'), panel = $('#botPanel'), log = $('#botLog'), form = $('#botForm'), input = $('#botIn'), chips = $('#botChips'), nudge = $('#botNudge'), dot = $('.bot__dot');
+  let opened = false, busy = false, nudgeTimer = null;
 
-  function scrollLog() { log.scrollTop = log.scrollHeight; }
+  const scrollLog = () => { log.scrollTop = log.scrollHeight; };
   function addMsg(html, who) {
     const m = document.createElement('div');
     m.className = 'msg msg--' + who;
@@ -154,7 +204,7 @@
   }
   function renderChips(list) {
     chips.innerHTML = '';
-    list.forEach((c) => {
+    (list || DEFAULT_CHIPS).forEach((c) => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = c;
       b.addEventListener('click', () => ask(c));
@@ -162,77 +212,87 @@
     });
   }
   function goTo(href) {
-    const id = href.charAt(0) === '#' ? href.slice(1) : null;
-    if (!id) { location.href = href; return; }
-    const t = document.getElementById(id);
-    if (!t) { location.href = 'index.html' + href; return; }
-    if (innerWidth < 700) close();
-    t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    if (!href) return;
+    if (href.charAt(0) === '#') {
+      const t = document.getElementById(href.slice(1));
+      if (t) { close(); setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 120); }
+      return;
+    }
+    if (/\.pdf$/i.test(href)) { window.open(href, '_blank', 'noopener'); return; }
+    window.location.href = href;
   }
-  function celebrate(small) {
-    const f = fx(); if (!f || reduce) return;
-    const r = (small ? panel : fab).getBoundingClientRect();
-    f.confetti(r.left + r.width / 2, small ? r.top + 60 : r.top, small ? 30 : 46, 1.5, .8);
-    if (!small) f.emojis(r.left + r.width / 2, r.top, ['💬', '✨', '🤖', '💜'], 6);
+  function addGo(msg, go) {
+    if (!go || !go.length) return;
+    const row = document.createElement('div'); row.className = 'bot__go';
+    go.forEach((g) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g[0] + ' →'; b.addEventListener('click', () => goTo(g[1])); row.appendChild(b); });
+    msg.appendChild(row); scrollLog();
   }
-  function respond(res) {
-    busy = true;
-    const typing = addMsg('<span class="typing"><i></i><i></i><i></i></span>', 'bot');
-    const delay = reduce ? 0 : Math.min(900, 380 + res.a.length * 2);
+  function typing() { return addMsg('<span class="dots" aria-label="Typing"><i></i><i></i><i></i></span>', 'bot'); }
+  function botSay(res, after) {
+    const t = typing();
+    const wait = reduce ? 0 : Math.min(900, 350 + (res.a.length * 3));
     setTimeout(() => {
-      typing.innerHTML = md(res.a);
-      if (res.detail != null || res.go) {
-        const row = document.createElement('div'); row.className = 'msg__go';
-        if (res.detail != null) {
-          const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '⤢ Open details';
-          b.dataset.detail = res.detail; row.appendChild(b);
-        }
-        (res.go || []).forEach((g) => {
-          const b = document.createElement('button'); b.type = 'button'; b.textContent = g[0] + ' →';
-          b.addEventListener('click', () => goTo(g[1])); row.appendChild(b);
-        });
-        typing.appendChild(row);
+      t.innerHTML = md(res.a);
+      addGo(t, res.go);
+      if (res.detail !== null && res.detail !== undefined) {
+        safe(() => { const f = fx(); if (f && typeof f.openProject === 'function') f.openProject(res.detail); });
+        safe(() => window.dispatchEvent(new CustomEvent('bot:project', { detail: res.detail })));
       }
-      if (res.chips) renderChips(QUICK.slice(0, 5));
-      if (res.party) celebrate(true);
-      busy = false; scrollLog();
-    }, delay);
+      if (res.party) safe(() => { const f = fx(); if (f && typeof f.party === 'function') f.party(); });
+      renderChips(res.chips);
+      scrollLog();
+      if (after) after();
+    }, wait);
   }
   function ask(text) {
-    if (busy || !text.trim()) return;
-    addMsg(esc(text), 'me');
-    input.value = '';
-    respond(answer(text));
+    const q = String(text || '').trim();
+    if (!q || busy) return;
+    busy = true;
+    addMsg(esc(q), 'user');
+    input.value = ''; chips.innerHTML = '';
+    botSay(answer(q), () => { busy = false; });
   }
+
+  /* welcome: time-aware, then ask what brings the visitor here */
+  function welcome() {
+    const h = new Date().getHours();
+    const g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    busy = true;
+    botSay({ a: g + '! 👋 **Welcome to Murthu\'s Portfolio.**' }, () => {
+      botSay({ a: 'I\'m **' + BOT + '**. Murthu is a Senior Python & Frappe/ERPNext Developer and Team Lead who builds **ERP systems that run hospitals**.\n\nWhat brings you here today?', chips: ["I'm hiring", 'I need an ERP built', "I'm a developer", 'Just exploring'] }, () => { busy = false; });
+    });
+  }
+
   function open() {
-    panel.hidden = false; fab.setAttribute('aria-expanded', 'true'); el.classList.add('is-open');
-    nudge.classList.remove('show');
-    if (!opened) {
-      opened = true;
-      addMsg(md('Hey! 👋 I\'m **Bolt**, Murthu\'s assistant. Ask me anything about his **skills, projects, experience, education** or how to **contact** him. Telugu-English works too: "Murthu gurinchi cheppu".'), 'bot');
-      renderChips(QUICK);
-    }
-    celebrate(false);
-    setTimeout(() => input.focus({ preventScroll: true }), 120);
+    el.classList.add('is-open', 'bot--open');
+    panel.hidden = false; fab.setAttribute('aria-expanded', 'true');
+    if (dot) dot.style.display = 'none';
+    nudge.classList.remove('is-on'); nudge.textContent = ''; clearTimeout(nudgeTimer);
+    if (!opened) { opened = true; welcome(); }
+    setTimeout(() => input.focus({ preventScroll: true }), 50);
   }
   function close() {
-    panel.hidden = true; fab.setAttribute('aria-expanded', 'false'); el.classList.remove('is-open');
-    fab.focus({ preventScroll: true });
+    el.classList.remove('is-open', 'bot--open');
+    panel.hidden = true; fab.setAttribute('aria-expanded', 'false');
   }
-  fab.addEventListener('click', () => (panel.hidden ? open() : close()));
-  $('.bot__x').addEventListener('click', close);
+  const isOpen = () => !panel.hidden;
+  fab.addEventListener('click', () => (isOpen() ? close() : open()));
+  $('.bot__x').addEventListener('click', () => { close(); fab.focus(); });
   form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) close(); });
-  // open project details straight from the chat
-  log.addEventListener('click', (e) => { const b = e.target.closest('[data-detail]'); if (b && innerWidth < 700) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { close(); fab.focus(); } });
+  document.addEventListener('click', (e) => { if (isOpen() && !el.contains(e.target) && window.innerWidth > 720) close(); });
+  window.addEventListener('bot:open', open);
 
-  // friendly nudge once the visitor has settled in
-  function showNudge() {
-    if (nudged || opened || root.classList.contains('gate-open')) return;
-    nudged = true;
-    nudge.textContent = 'Ask me anything about Murthu 💬';
-    nudge.classList.add('show');
-    setTimeout(() => nudge.classList.remove('show'), 6500);
+  /* friendly nudge after a few seconds, once per session */
+  const seen = safe(() => sessionStorage.getItem('botNudged'));
+  if (!seen) {
+    nudgeTimer = setTimeout(() => {
+      if (isOpen()) return;
+      nudge.textContent = '👋 Hello! Welcome to Murthu\'s Portfolio. Need a quick tour?';
+      nudge.classList.add('is-on');
+      safe(() => sessionStorage.setItem('botNudged', '1'));
+      nudge.addEventListener('click', open, { once: true });
+      setTimeout(() => nudge.classList.remove('is-on'), 9000);
+    }, 6000);
   }
-  setTimeout(() => { if (root.classList.contains('gate-open')) { const iv = setInterval(() => { if (!root.classList.contains('gate-open')) { clearInterval(iv); setTimeout(showNudge, 4000); } }, 500); } else showNudge(); }, 7000);
 })();
