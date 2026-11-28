@@ -267,6 +267,34 @@
     $$('.rv', skillsGrid).forEach(reveal);
   }
 
+  /* ---------- ERPNext modules ---------- */
+  const MI = {
+    selling: '<rect x="9" y="6" width="26" height="34" rx="4"/><path d="M15 16h14M15 22h14M15 28h8"/><g class="mi-a mi-pop"><circle cx="35" cy="35" r="9" class="fill"/><path d="M31 35l3 3 6-6" class="acc"/></g>',
+    accounting: '<g class="mi-a mi-bob"><circle cx="24" cy="22" r="14" class="fill"/><text x="24" y="29" text-anchor="middle" font-size="19" font-weight="700" fill="currentColor" stroke="none">&#8377;</text></g><path d="M12 42h24" class="acc"/>',
+    crm: '<path d="M8 10h32L28 25v12l-8 5V25L8 10z" class="fill"/><circle cx="18" cy="5" r="2" class="acc mi-a mi-drop"/><circle cx="30" cy="5" r="2" class="acc mi-a mi-drop mi-d2"/>',
+    customer: '<circle cx="24" cy="18" r="7" class="fill"/><path d="M10 41c2-8 8-12 14-12s12 4 14 12"/><g class="mi-a mi-spin"><ellipse cx="24" cy="24" rx="20" ry="8" class="acc" opacity=".55"/><circle cx="44" cy="24" r="2.6" class="acc" fill="currentColor"/></g>',
+    contracts: '<rect x="9" y="6" width="26" height="34" rx="4"/><path d="M15 15h14M15 21h9"/><g class="mi-a mi-spin2"><path d="M36 28a7 7 0 1 0 2 5" class="acc"/><path d="M38 24v5h-5" class="acc"/></g>',
+    field: '<ellipse cx="24" cy="41" rx="9" ry="3" class="fill mi-a mi-shadow"/><g class="mi-a mi-hop"><path d="M24 38s-11-9-11-18a11 11 0 0 1 22 0c0 9-11 18-11 18z" class="fill"/><circle cx="24" cy="20" r="4" class="acc"/></g>',
+    hr: '<rect x="7" y="9" width="34" height="32" rx="5"/><path d="M7 19h34M16 5v8M32 5v8"/><circle cx="24" cy="30" r="7" class="fill"/><path d="M24 26v4" class="acc mi-a mi-hand"/><path d="M24 30h3" class="acc"/>',
+    razorpay: '<rect x="5" y="11" width="38" height="26" rx="5" class="fill"/><path d="M5 19h38"/><path d="M11 30h9" /><g class="mi-a mi-pop"><circle cx="35" cy="31" r="6" fill="var(--surface)" class="acc"/><path d="M32.5 31l2 2 3.5-3.5" class="acc"/></g>',
+    plug: '<circle cx="9" cy="24" r="5" class="fill"/><circle cx="39" cy="24" r="5" class="fill"/><rect x="18" y="17" width="12" height="14" rx="3"/><path d="M14 24h4M30 24h4"/><circle cx="14" cy="24" r="1.8" class="acc mi-a mi-pkt" fill="currentColor"/>',
+    shield: '<path d="M24 5l14 5v11c0 9-6 16-14 20C16 37 10 30 10 21V10l14-5z" class="fill mi-a mi-pulse"/><rect x="18" y="21" width="12" height="9" rx="2" class="acc"/><path d="M20 21v-3a4 4 0 0 1 8 0v3" class="acc"/>',
+    chart: '<path d="M7 41h34"/><rect x="11" y="26" width="7" height="13" rx="2" class="fill mi-a mi-grow"/><rect x="21" y="16" width="7" height="23" rx="2" class="fill mi-a mi-grow mi-d2"/><rect x="31" y="8" width="7" height="31" rx="2" class="fill mi-a mi-grow mi-d3"/>'
+  };
+  const modGrid = $('#modGrid');
+  if (modGrid && D.modules) {
+    modGrid.innerHTML = D.modules.map((m, mi) => (
+      '<article class="tile mod spot rv" style="--i:' + (mi % 3) + '">' +
+        '<div class="mod__ico"><svg class="mi" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' + (MI[m.icon] || '') + '</svg></div>' +
+        '<h3>' + esc(m.title) + '</h3>' +
+        '<p class="mod__plain">' + esc(m.plain) + '</p>' +
+        '<ul class="mod__list">' + m.built.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>' +
+        '<div class="mod__tags">' + m.tags.map((t) => '<span class="mod__tag">' + esc(t) + '</span>').join('') + '</div>' +
+      '</article>'
+    )).join('');
+    $$('.rv', modGrid).forEach(reveal);
+  }
+
   /* ---------- Certifications ---------- */
   const certGrid = $('#certGrid');
   if (certGrid) {
@@ -352,6 +380,7 @@
     { i: 'fa-layer-group', l: 'Skills', k: 'tech stack frappe python', go: '#skills' },
     { i: 'fa-briefcase', l: 'Experience', k: 'work history timeline job', go: '#experience' },
     { i: 'fa-lightbulb', l: 'Case studies', k: 'bcrm attendance results', go: '#work' },
+    { i: 'fa-cubes', l: 'ERPNext modules', k: 'selling accounting crm razorpay contracts amc permissions dashboards', go: '#modules' },
     { i: 'fa-robot', l: 'Automation lab', k: 'robot ai automation demo pipeline', go: '#automation' },
     { i: 'fa-diagram-project', l: 'Projects', k: 'portfolio work apps', go: '#projects' },
     { i: 'fa-circle-play', l: 'YouTube videos', k: 'syntax solver tutorials', go: '#videos' },
