@@ -278,3 +278,8 @@ html.gate-open { overflow: hidden; }
 .ytbar__x:hover { color: var(--text); border-color: var(--line-2); }
 @media (max-width: 760px) { .ytbar { left: 10px; right: 10px; bottom: 150px; max-width: none; } }
 @media (prefers-reduced-motion: reduce) { .ytbar { transition: none; } }
+
+/* ---------- Static SEO fallback (crawlers / no-JS). Hidden when JS is on; JS replaces it on load. ---------- */
+.js .seo-fb { display: none; }
+.seo-fb h3 { font-size: 1.05rem; margin: 14px 0 4px; }
+.seo-fb p { margin: 0 0 6px; color: var(--muted); }
