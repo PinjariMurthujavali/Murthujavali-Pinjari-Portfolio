@@ -283,3 +283,47 @@ html.gate-open { overflow: hidden; }
 .js .seo-fb { display: none; }
 .seo-fb h3 { font-size: 1.05rem; margin: 14px 0 4px; }
 .seo-fb p { margin: 0 0 6px; color: var(--muted); }
+
+/* ---------- ERPNext modules ---------- */
+.mods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+@media (max-width: 1020px) { .mods { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .mods { grid-template-columns: 1fr; } }
+.mod { display: flex; flex-direction: column; gap: 10px; }
+.mod__ico { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; background: rgba(169, 157, 255, .12); border: 1px solid var(--line); }
+.mod h3 { margin: 4px 0 0; font-family: var(--font-head); font-size: 1.15rem; }
+.mod__plain { margin: 0; color: var(--text); font-size: .98rem; line-height: 1.5; }
+.mod__list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+.mod__list li { position: relative; padding-left: 20px; }
+.mod__list li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-3); }
+.mod__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 10px; }
+.mod__tag { font-size: .72rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--faint); }
+
+.mi { width: 40px; height: 40px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; color: var(--accent); overflow: visible; }
+.mi .fill { fill: rgba(169, 157, 255, .18); }
+.mi .acc { stroke: var(--accent-3); }
+.mi-a { transform-box: fill-box; transform-origin: center; }
+.mod.in .mi-a { animation-duration: 2.4s; animation-timing-function: ease-in-out; animation-iteration-count: 2; }
+.mod:hover .mi-a { animation-iteration-count: infinite; }
+.mod.in .mi-pop { animation-name: miPop; }
+.mod.in .mi-bob { animation-name: miBob; }
+.mod.in .mi-drop { animation-name: miDrop; }
+.mod.in .mi-spin { animation-name: miSpin; animation-timing-function: linear; animation-duration: 6s; }
+.mod.in .mi-spin2 { animation-name: miSpin; animation-timing-function: linear; animation-duration: 5s; }
+.mod.in .mi-hop { animation-name: miHop; }
+.mod.in .mi-shadow { animation-name: miShadow; }
+.mod.in .mi-hand { animation-name: miSpin; animation-timing-function: linear; animation-duration: 4s; transform-origin: 24px 30px; transform-box: view-box; }
+.mod.in .mi-pkt { animation-name: miPkt; }
+.mod.in .mi-pulse { animation-name: miPulse; }
+.mod.in .mi-grow { animation-name: miGrow; transform-origin: bottom; }
+.mod.in .mi-d2 { animation-delay: .25s; }
+.mod.in .mi-d3 { animation-delay: .5s; }
+@keyframes miPop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@keyframes miBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes miDrop { 0% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(14px); opacity: 0; } 100% { transform: translateY(14px); opacity: 0; } }
+@keyframes miSpin { to { transform: rotate(360deg); } }
+@keyframes miHop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+@keyframes miShadow { 0%, 100% { transform: scale(1); opacity: 1; } 40% { transform: scale(.7); opacity: .5; } }
+@keyframes miPkt { 0% { transform: translateX(0); } 100% { transform: translateX(20px); } }
+@keyframes miPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes miGrow { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
+@media (prefers-reduced-motion: reduce) { .mod .mi-a { animation: none !important; } }
