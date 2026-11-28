@@ -2,8 +2,8 @@
    Reviews & feedback  —  Firebase Cloud Firestore (collection: "reviews")
    · Seed testimonials always render instantly (even offline / if Firebase is blocked)
    · Live reviews stream in with onSnapshot
-   · Visitors can leave feedback, edit their own, and mark reviews "Helpful"
-   · Admin delete: click the "What people say" heading 5 times, then enter the password
+   · Visitors can leave feedback and mark reviews "Helpful"
+   · Reviews are create-only (see firestore.rules); edit/delete is done from the Firebase Console
    ========================================================================== */
 
 const firebaseConfig = {
@@ -24,8 +24,6 @@ const esc = UI.esc;
 const LIKES_KEY = 'murthu_portfolio_review_likes';
 const MINE_KEY = 'murthu_portfolio_my_review_ids';
 const LAST_KEY = 'murthu_portfolio_review_last';
-// SHA-256 of the admin password (plaintext is never stored). Same hash as before, so the existing password keeps working.
-const ADMIN_HASH = 'edb72af94b74b663d6f9a1921aebb33ba23b4034ba369ebd379f2e9c3f8fb9ef';
 
 const grid = $('#reviewsGrid');
 const form = $('#revForm');
@@ -38,8 +36,7 @@ let fb = null;            // firebase handles once loaded
 let live = [];            // reviews from Firestore
 let stars = 0;
 let editingId = null;
-let isAdmin = false;
-try { isAdmin = sessionStorage.getItem('murthu_admin') === '1'; } catch (e) { /* ignore */ }
+const isAdmin = false; // client-side admin removed: moderation happens in the Firebase Console
 
 /* ---------- tiny storage helpers ---------- */
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch (e) { return fallback; } };
@@ -67,7 +64,7 @@ const starsHTML = (n) => Array.from({ length: 5 }, (_, i) => '<i class="fas fa-s
 
 function cardHTML(r) {
   const liked = !!likes()[r.id];
-  const mine = !r.seed && myIds().includes(r.id) && !isAdmin;
+  const mine = false; // edits are blocked by firestore.rules (create-only)
   const sub = [r.role, r.seed ? '' : dateLabel(r.createdAt)].filter(Boolean).join(' · ');
   return '<article class="tile review spot" data-id="' + esc(r.id) + '">' +
     '<div class="stars" role="img" aria-label="' + r.rating + ' out of 5 stars">' + starsHTML(r.rating) + (r.seed ? '' : '<span class="new-badge">NEW</span>') + '</div>' +
@@ -214,28 +211,6 @@ if (form) form.addEventListener('submit', async (e) => {
     submitBtn.innerHTML = editingId ? UPDATE_HTML : SUBMIT_HTML;
   }
 });
-
-/* ---------- admin unlock (5 quick clicks on the heading) ---------- */
-const title = $('#reviewsTitle');
-if (title) {
-  let clicks = 0, timer;
-  title.addEventListener('click', async () => {
-    if (isAdmin) return;
-    clicks++; clearTimeout(timer); timer = setTimeout(() => { clicks = 0; }, 1500);
-    if (clicks < 5) return;
-    clicks = 0;
-    const pass = prompt('Admin password:');
-    if (pass === null) return;
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pass));
-    const hex = Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');
-    if (hex === ADMIN_HASH) {
-      isAdmin = true;
-      try { sessionStorage.setItem('murthu_admin', '1'); } catch (e) { /* ignore */ }
-      UI.toast('Admin mode on: delete buttons are visible to you only');
-      render();
-    } else { alert('Wrong password.'); }
-  });
-}
 
 /* ---------- boot: seeds first, then Firebase (never blocks the page) ---------- */
 render();
