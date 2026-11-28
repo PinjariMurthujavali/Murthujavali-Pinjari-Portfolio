@@ -24,6 +24,9 @@ const html = {
     '<p><strong>Tech:</strong> ' + p.tech.map(esc).join(', ') + '</p></article>').join('') +
     '<p>More code on <a href="https://github.com/PinjariMurthujavali">github.com/PinjariMurthujavali</a>.</p></div>',
 
+  modules: () => '<div class="seo-fb">' + D.modules.map((m) =>
+    '<article><h3>' + esc(m.title) + '</h3><p>' + esc(m.plain) + '</p><ul>' + m.built.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul></article>').join('') + '</div>',
+
   cases: () => '<div class="seo-fb">' + D.cases.map((c) =>
     '<article><h3>' + esc(c.title) + ' · ' + esc(c.tag) + ' (' + (STATUS[c.status] || esc(c.status)) + ')</h3>' +
     '<p>' + esc(c.overview) + '</p><p><strong>Problem:</strong> ' + esc(c.problem) + '</p>' +
@@ -41,6 +44,7 @@ const html = {
 const targets = [
   { file: 'index.html', id: 'skillsGrid', kind: 'skills' },
   { file: 'index.html', id: 'projGrid', kind: 'projects' },
+  { file: 'index.html', id: 'modGrid', kind: 'modules' },
   { file: 'index.html', id: 'caseList', kind: 'cases' },
   { file: 'index.html', id: 'certGrid', kind: 'certs' },
   { file: 'case-studies.html', id: 'caseList', kind: 'cases' },
@@ -67,5 +71,5 @@ for (const t of targets) {
   cache[p] = src;
   console.log(t.file.padEnd(18), '#' + t.id.padEnd(11), kindCount(t.kind));
 }
-function kindCount(k) { return k === 'skills' ? D.skills.length + ' groups' : k === 'projects' ? D.projects.length + ' projects' : k === 'cases' ? D.cases.length + ' case studies' : D.certs.length + ' certs'; }
+function kindCount(k) { return k === 'skills' ? D.skills.length + ' groups' : k === 'projects' ? D.projects.length + ' projects' : k === 'modules' ? D.modules.length + ' modules' : k === 'cases' ? D.cases.length + ' case studies' : D.certs.length + ' certs'; }
 for (const p in cache) fs.writeFileSync(p, cache[p]);
