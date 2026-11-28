@@ -327,3 +327,8 @@ html.gate-open { overflow: hidden; }
 @keyframes miPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @keyframes miGrow { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
 @media (prefers-reduced-motion: reduce) { .mod .mi-a { animation: none !important; } }
+
+/* ---------- BCRM case card: 10-step flow, numbered, two columns ---------- */
+.case__vis .pipe { counter-reset: st; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(5, auto); grid-auto-flow: column; }
+.case__vis .pipe div { counter-increment: st; display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left; font-size: .74rem; opacity: 1; }
+.case__vis .pipe div::before { content: counter(st); flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: .62rem; background: rgba(255, 255, 255, .22); }
