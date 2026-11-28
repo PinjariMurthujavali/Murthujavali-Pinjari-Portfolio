@@ -267,3 +267,14 @@ html.gate-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .clk-ring, .clk-pop, .cursor-glow, .boot { display: none !important; } .hero__title, .tile--photo .photo picture { transform: none; } .footer::before { animation: none; } }
 
 .footer__links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; } .footer__links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); font-weight: 600; font-size: .9rem; } .footer__links a:hover { color: var(--accent); }
+
+/* ---------- YouTube support banner (non-blocking replacement for the full-screen gate) ---------- */
+.ytbar { position: fixed; left: 16px; bottom: 16px; z-index: 96; display: flex; align-items: center; gap: 12px; max-width: min(92vw, 460px); padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line-2); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font-size: .9rem; color: var(--text); opacity: 0; transform: translateY(16px); transition: opacity .4s, transform .4s; }
+.ytbar[hidden] { display: none; }
+.ytbar.is-in { opacity: 1; transform: none; }
+.ytbar__txt { line-height: 1.35; }
+.ytbar__btn { min-height: 38px; padding: 0 16px; font-size: .85rem; flex: none; }
+.ytbar__x { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font-size: .85rem; line-height: 1; }
+.ytbar__x:hover { color: var(--text); border-color: var(--line-2); }
+@media (max-width: 760px) { .ytbar { left: 10px; right: 10px; bottom: 150px; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .ytbar { transition: none; } }
