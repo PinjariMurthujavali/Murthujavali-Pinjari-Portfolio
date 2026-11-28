@@ -228,6 +228,116 @@ window.PORTFOLIO = {
       impact: "Imports are repeatable and every failure is diagnosable. No business figures are claimed." }
   ],
 
+  modules: [
+    { icon: "selling", title: "Selling: quote to order",
+      plain: "Your sales team can send a quote, change it later, and turn it into an order without losing the old versions.",
+      built: [
+        "Quotation revisions with full history and status checks, so an old version is never overwritten",
+        "Sales Order created from a Quotation with all items carried across",
+        "Quotation email with checkboxes to pick the attachments",
+        "A service ticket opens by itself after a Sales Order is submitted",
+        "Automatic completion of Sales Orders"
+      ],
+      tags: ["Quotation", "Sales Order", "Ticket"] },
+    { icon: "accounting", title: "Accounting and payments",
+      plain: "Payments reach the right invoice, tax is handled, and overdue amounts are easy to spot.",
+      built: [
+        "TDS is allocated automatically when a payment is entered",
+        "Quotation, Sales Invoice, Contract and Payment Entry are linked, so you can follow the whole chain from any one of them",
+        "Overdue Sales Invoices and Sales Orders shown in the list and on the form",
+        "Contact person shown on Payment Entry, Sales Invoice and Sales Order",
+        "Built on ERPNext with India Compliance for GST"
+      ],
+      tags: ["Payment Entry", "Sales Invoice", "GST"] },
+    { icon: "crm", title: "CRM: leads and opportunities",
+      plain: "Every enquiry has an owner, a history and a next step, so nothing gets forgotten.",
+      built: [
+        "Lead qualification and opportunity assignment rules",
+        "Users see only their own Leads, Opportunities and raw data",
+        "Follow-up notes on Lead, Opportunity, Quotation, Sales Order, Invoice, Contract and Issue, all synced into one history",
+        "Raw enquiries (Data Bank) converted to Leads in bulk, with a raw data dashboard",
+        "Cross-selling targets and campaigns with their own dashboards"
+      ],
+      tags: ["Lead", "Opportunity", "Data Bank", "Cross Selling"] },
+    { icon: "customer", title: "Customer 360",
+      plain: "One customer page that shows everything about that customer, so nobody has to search across modules.",
+      built: [
+        "12 tabs on the Customer form: Contacts, Documents, Quotations, Opportunities, Service Contracts, Tickets, Products, Invoices, Sales Orders, Payments, Projects and Visit History",
+        "Customer hierarchy in the form and in the list",
+        "Customer 360 dashboard and a referral dashboard",
+        "Duplicate contact names flagged, and a clickable Google Map link on the address"
+      ],
+      tags: ["Customer", "Contact", "Address"] },
+    { icon: "contracts", title: "Contracts and AMC renewals",
+      plain: "Service contracts renew on time instead of quietly expiring.",
+      built: [
+        "A contract is created from a Sales Invoice with the data already filled in",
+        "Products are fetched from the invoice into the contract automatically",
+        "Renewal button, renewal date updates, and renewal opportunities for products",
+        "A ticket cannot be created once the AMC has expired",
+        "Contract status kept in sync with the old CRM"
+      ],
+      tags: ["Service Contract", "AMC", "Renewal"] },
+    { icon: "field", title: "Field visits and location",
+      plain: "Managers can see where the field team is and what happened at each customer visit.",
+      built: [
+        "Visit log with employee, subject and login time filled in automatically, plus visit result logic",
+        "Location captured on the visit, and a nearby clients list for the person on the road",
+        "Alert when a visit session is still active, so sessions are not left open",
+        "Location on/off report, and backup and restore of location logs",
+        "Push notifications to the mobile app"
+      ],
+      tags: ["Visit Log", "Location", "Mobile app"] },
+    { icon: "hr", title: "HR and attendance",
+      plain: "Attendance, holidays and salary calculations run by themselves, and HR gets the report in the inbox.",
+      built: [
+        "Morning and evening attendance emails and holiday reminders on a schedule",
+        "Week-off, holiday and sandwich-rule rows created automatically",
+        "Custom Salary Slip calculations",
+        "IN and OUT status, and a remarks dashboard for HR",
+        "Hiring flow from Job Applicant to Interview, Job Offer and Employee, with offer details carried over"
+      ],
+      tags: ["Attendance", "Salary Slip", "Employee Checkin", "HRMS"] },
+    { icon: "razorpay", title: "Razorpay payments",
+      plain: "Customers can pay a quotation or an order online, and ERPNext gets to know when the payment is done.",
+      built: [
+        "Razorpay pay button on the Quotation and on the Sales Order",
+        "An API that checks a payment really went through",
+        "A webhook that Razorpay calls when a payment changes",
+        "Razorpay Integration and Razorpay Transaction records kept inside ERPNext"
+      ],
+      tags: ["Razorpay", "Webhook", "API"] },
+    { icon: "plug", title: "Other integrations",
+      plain: "ERPNext talking to the tools the business already uses.",
+      built: [
+        "WhatsApp: a webhook, and sending a quotation through web WhatsApp",
+        "Telephony (BT Smartflo): call logs, call events, agents, queues and an employee call report",
+        "Old CRM (Vtiger) import: organizations, contacts, products, quotations, tickets, contracts and documents moved to BCRM, with a smart address repair",
+        "Email: welcome mails, account details, and visit or ticket emails"
+      ],
+      tags: ["WhatsApp", "Smartflo", "Vtiger", "Email"] },
+    { icon: "shield", title: "Permissions and security",
+      plain: "Each person sees only the records they should, and duplicates are stopped before they are saved.",
+      built: [
+        "Data permission rules on Lead, Opportunity, Quotation, Sales Order, Sales Invoice, Payment Entry and Data Bank",
+        "List permission rules on all the main documents",
+        "Owner access control on Lead, Opportunity and Data Bank",
+        "Duplicate documents and duplicate customer files blocked",
+        "A user roles popup on the User form"
+      ],
+      tags: ["Permissions", "Roles", "Data Bank"] },
+    { icon: "chart", title: "Dashboards and reports",
+      plain: "Managers see the numbers on one screen instead of opening ten reports.",
+      built: [
+        "Main, Opportunity and Raw Data dashboards",
+        "Product and contract renewal dashboards",
+        "HR attendance and team dashboards",
+        "A dashboard that shows the old CRM, BCRM or both side by side",
+        "Call report and location report"
+      ],
+      tags: ["Dashboard", "Reports", "Renewals"] }
+  ],
+
   certs: [
     ["fas fa-cogs", "Frappe & ERPNext Developer", "Brilliant Technologies", 2025],
     ["fas fa-laptop-code", "Software Developer Certification", "Institute of Software Excellence", 2025],
