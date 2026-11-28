@@ -76,7 +76,7 @@
   <link rel="stylesheet" href="assets/css/chatbot.css">
   <script>
     (function () {
-      var d = document.documentElement, skip = /[?&]nogate\b/.test(location.search);
+      var d = document.documentElement, skip = !/[?&]gate\b/.test(location.search); /* gate is opt-in: add ?gate to the URL to preview it */
       try { if (localStorage.getItem('murthu-gate-v1') || sessionStorage.getItem('murthu-gate-skip')) skip = true; } catch (e) {}
       d.classList.add('fx-pre');
       if (!skip) d.classList.add('gate-open');
@@ -688,6 +688,12 @@
     </div>
   </div>
 
+  <aside class="ytbar" id="ytBar" role="complementary" aria-label="Support Syntax Solver" hidden>
+    <span class="ytbar__txt">Enjoying the portfolio? Support <strong>Syntax Solver</strong> on YouTube 💜</span>
+    <a class="btn btn--yt ytbar__btn" id="ytBarGo" href="https://www.youtube.com/@Syntaxsolver-u5m?sub_confirmation=1" target="_blank" rel="noopener">Subscribe</a>
+    <button class="ytbar__x" id="ytBarX" type="button" aria-label="Dismiss">✕</button>
+  </aside>
+
   <script src="assets/js/data.js"></script>
   <script src="assets/js/app.js" defer></script>
   <script src="assets/js/cases.js" defer></script>
@@ -698,6 +704,22 @@
     setTimeout(function () {
       if (!window.__fxReady) { var d = document.documentElement; d.classList.remove('gate-open', 'fx-pre'); }
     }, 4500);
+  </script>
+  <script>
+    /* Non-blocking YouTube support banner (replaces the full-screen gate for first-time visitors) */
+    (function () {
+      var K = 'murthu-ytbar-v1', bar = document.getElementById('ytBar');
+      if (!bar) return;
+      try { if (localStorage.getItem(K) || localStorage.getItem('murthu-gate-v1')) return; } catch (e) {}
+      function done() { bar.classList.remove('is-in'); setTimeout(function () { bar.hidden = true; }, 400); try { localStorage.setItem(K, '1'); } catch (e) {} }
+      document.getElementById('ytBarX').addEventListener('click', done);
+      document.getElementById('ytBarGo').addEventListener('click', done);
+      setTimeout(function () {
+        if (document.documentElement.classList.contains('gate-open')) return;
+        bar.hidden = false;
+        requestAnimationFrame(function () { bar.classList.add('is-in'); });
+      }, 15000);
+    })();
   </script>
   <script type="module" src="assets/js/reviews.js"></script>
 </body>
